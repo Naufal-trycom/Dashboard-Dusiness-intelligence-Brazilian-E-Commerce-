@@ -2,7 +2,7 @@
 
 Aplikasi dashboard Business Intelligence interaktif berbasis **Python, Pandas, Streamlit, dan Plotly** untuk menganalisis kinerja penjualan, logistik pengiriman, kepuasan ulasan pelanggan, dan metode pembayaran pada **Brazilian E-Commerce Public Dataset by Olist**.
 
-> **Tautan Dashboard Publik (Opsional):** `[Isi tautan Streamlit Community Cloud setelah deploy]`
+> **Tautan Dashboard Publik (Opsional):** `https://dashboard-dusiness-intelligence-brazilian-e-commerce-git-upxbx.streamlit.app/`
 
 ## 1. Struktur Folder Proyek
 
