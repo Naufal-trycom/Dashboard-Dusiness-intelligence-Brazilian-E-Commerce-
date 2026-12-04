@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+Thumbs.db
+Brazilian E-Commerce.zip
+Olist_Dataset_Clean_StarSchema/
+readme (2).md
