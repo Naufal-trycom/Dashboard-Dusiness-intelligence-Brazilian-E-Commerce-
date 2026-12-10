@@ -846,22 +846,26 @@ def build_monthly_trend_chart(orders: pd.DataFrame, items: pd.DataFrame) -> go.F
 
     fig = _apply_editorial_layout(fig, height=390)
     fig.update_layout(bargap=0.28)
+    orders_tick_vals = np.linspace(0, max(max_orders * 1.55, 1.0), 6)
+    gmv_tick_vals = np.linspace(0, max(max_gmv * 1.25, 1.0), 6)
     fig.update_yaxes(
         title_text="Jumlah Pesanan",
         secondary_y=False,
         showgrid=True,
         gridcolor=COLORS["grid"],
         range=[0, max(max_orders * 1.55, 1.0)],
-        tickformat=",",
+        tickvals=orders_tick_vals,
+        ticktext=[fmt_int(v) for v in orders_tick_vals],
     )
     fig.update_yaxes(
         title_text="Total GMV (BRL)",
         secondary_y=True,
         showgrid=False,
         range=[0, max(max_gmv * 1.25, 1.0)],
-        tickformat=",.0f",
+        tickvals=gmv_tick_vals,
+        ticktext=[fmt_int(v) for v in gmv_tick_vals],
     )
-    fig.update_xaxes(tickangle=-30)
+    fig.update_xaxes(type="category", tickangle=-30)
     return fig
 
 
@@ -1044,7 +1048,7 @@ def build_delivery_vs_review_charts(
 def build_geo_charts(
     orders: pd.DataFrame, items: pd.DataFrame, geo: pd.DataFrame
 ) -> Tuple[go.Figure, go.Figure]:
-    """Tab 4: Peta Sebar Koordinat Valid Brasil & Peringkat Top 10 Negara Bagian."""
+    """Tab 4: Peta titik median per negara bagian Brasil & peringkat negara bagian berdasarkan GMV."""
     geo_valid = geo[
         geo["geolocation_lat"].between(-34.0, 6.0) & geo["geolocation_lng"].between(-74.0, -34.0)
     ][["geolocation_zip_code_prefix", "geolocation_lat", "geolocation_lng"]]
@@ -1166,7 +1170,7 @@ def build_payment_chart(payments: pd.DataFrame) -> go.Figure:
             hovertemplate=(
                 "<b>%{y}</b><br>"
                 "Total Pembayaran: BRL %{x:,.2f}<br>"
-                "Jumlah Transaksi: %{customdata[0]:,.0f}<br>"
+                "Jumlah Record Pembayaran: %{customdata[0]:,.0f}<br>"
                 "Rata-rata Cicilan: %{customdata[1]:.2f}x<extra></extra>"
             ),
         )
@@ -1295,19 +1299,19 @@ def render_executive_insights(
     if len(selected_states) == 1:
         state_insight = (
             f"Wilayah terpilih <strong>{kpis['top_state_name']}</strong> menyumbang "
-            f"<strong>{fmt_dec(kpis['top_state_share_national'], 1)}%</strong> terhadap GMV nasional "
+            f"<strong>{fmt_dec(kpis['top_state_share_national'], 1)}%</strong> dari GMV semesta terfilter saat ini "
             f"({fmt_brl_short(kpis['top_state_gmv'])} dari {fmt_brl_short(kpis['benchmark_gmv_all_states'])})"
         )
     elif len(selected_states) > 1:
         state_insight = (
             f"Di antara {len(selected_states)} wilayah terpilih, <strong>{kpis['top_state_name']}</strong> memimpin "
             f"(<strong>{fmt_dec(kpis['top_state_share'], 1)}%</strong> dari filter aktif · "
-            f"<strong>{fmt_dec(kpis['top_state_share_national'], 1)}%</strong> GMV nasional)"
+            f"<strong>{fmt_dec(kpis['top_state_share_national'], 1)}%</strong> dari GMV semesta terfilter saat ini)"
         )
     else:
         state_insight = (
             f"Wilayah <strong>{kpis['top_state_name']}</strong> menyumbang "
-            f"<strong>{fmt_dec(kpis['top_state_share'], 1)}%</strong> GMV nasional"
+            f"<strong>{fmt_dec(kpis['top_state_share'], 1)}%</strong> dari GMV pada filter aktif"
         )
 
     # Konteks kategori produk
@@ -1325,7 +1329,7 @@ def render_executive_insights(
     else:
         cat_insight = (
             f"kategori teratas adalah <strong>{kpis['top_cat_name']}</strong> "
-            f"({fmt_dec(kpis['top_cat_share'], 1)}%)."
+            f"({fmt_dec(kpis['top_cat_share'], 1)}% dari GMV filter aktif)."
         )
 
     st.markdown(
@@ -1441,7 +1445,7 @@ def main() -> None:
             <p class="editorial-eyebrow">Laporan Eksekutif Business Intelligence · Olist E-Commerce Brasil</p>
             <h1 class="editorial-title">Kinerja Penjualan, Logistik & Kepuasan Pelanggan</h1>
             <p class="editorial-subtitle">
-                Evaluasi komprehensif berbasis Multi-Fact Star Schema tanpa penggandaan metrik (zero double-counting).
+                Evaluasi berbasis Multi-Fact Star Schema dengan agregasi terpisah per granularitas pada filter aktif.
             </p>
         </div>
         """,
@@ -1495,6 +1499,7 @@ def main() -> None:
     # TAB 1: RINGKASAN EKSEKUTIF
     # ==========================================================================
     with tab_exec:
+        st.caption("Seluruh kartu dan insight pada tab ini mengikuti filter aktif di panel kiri.")
         c1, c2, c3, c4, c5 = st.columns(5, gap="small")
         with c1:
             render_kpi_card(
@@ -1567,8 +1572,8 @@ def main() -> None:
         with prev_left:
             with st.container(border=True):
                 render_card_header(
-                    title="Pratinjau: Top 8 Kategori Produk (Total GMV)",
-                    caption="Kategori #1 disorot Deep Navy; lihat rincian lengkap & struktur ongkir pada tab Penjualan & Produk.",
+                    title="Pratinjau: Kategori Produk berdasarkan Total GMV",
+                    caption="Kategori #1 disorot Deep Navy pada filter aktif; lihat rincian lengkap & struktur ongkir pada tab Penjualan & Produk.",
                 )
                 st.plotly_chart(
                     build_top_categories_chart(filtered["items"], top_n=8, height=340),
@@ -1608,7 +1613,7 @@ def main() -> None:
             )
         with s3:
             render_kpi_card(
-                label="Rata-rata Nilai Pesanan (AOV)",
+                label="GMV per Pesanan pada Filter Aktif (AOV)",
                 value=fmt_brl_full(kpis["aov"]) if pd.notna(kpis["aov"]) else "N/A",
                 subtitle=f"Total {fmt_int(kpis['total_items'])} item terjual",
                 mini=True,
@@ -1632,8 +1637,8 @@ def main() -> None:
         with p_left:
             with st.container(border=True):
                 render_card_header(
-                    title="Top 10 Kategori Produk berdasarkan Total GMV",
-                    caption="Sorotan Deep Navy menandai kategori #1; arahkan kursor untuk melihat rincian ongkir dan volume item.",
+                    title="Kategori Produk berdasarkan Total GMV pada Filter Aktif",
+                    caption="Sorotan Deep Navy menandai kategori #1 dalam filter aktif; arahkan kursor untuk melihat rincian ongkir dan volume item.",
                 )
                 st.plotly_chart(build_top_categories_chart(filtered["items"]), config=PLOTLY_CONFIG)
 
@@ -1641,7 +1646,7 @@ def main() -> None:
             with st.container(border=True):
                 render_card_header(
                     title="Struktur Pendapatan Produk vs Ongkos Kirim",
-                    caption="Perbandingan proporsi harga produk terhadap biaya pengiriman pada 10 kategori teratas.",
+                    caption="Perbandingan proporsi harga produk terhadap biaya pengiriman pada kategori teratas dalam filter aktif.",
                 )
                 st.plotly_chart(build_category_revenue_freight_chart(filtered["items"]), config=PLOTLY_CONFIG)
 
@@ -1742,7 +1747,7 @@ def main() -> None:
         g1, g2, g3, g4 = st.columns(4, gap="small")
         with g1:
             state_sub = (
-                f"Porsi {fmt_dec(kpis['top_state_share_national'], 1)}% dari GMV nasional"
+                f"Porsi {fmt_dec(kpis['top_state_share_national'], 1)}% dari GMV semesta terfilter saat ini"
                 if len(selected_states) == 1
                 else f"Menyumbang {fmt_dec(kpis['top_state_share'], 1)}% dari GMV aktif"
             )
@@ -1771,7 +1776,7 @@ def main() -> None:
             render_kpi_card(
                 label="Rata-rata Cicilan",
                 value=f"{fmt_dec(inst, 2)}x" if pd.notna(inst) else "N/A",
-                subtitle="Berdasarkan transaksi pembayaran valid",
+                subtitle="Per record pembayaran valid pada filter aktif",
                 mini=True,
             )
 
@@ -1784,8 +1789,8 @@ def main() -> None:
         with g_left:
             with st.container(border=True):
                 render_card_header(
-                    title="Peta Sebar Pelanggan Brasil (Koordinat Median Valid)",
-                    caption="Ukuran lingkaran = Jumlah Pesanan; Warna = Total GMV (BRL). Terfokus pada wilayah Brasil.",
+                    title="Peta Titik Median per Negara Bagian Brasil",
+                    caption="Satu titik mewakili median koordinat kode pos pelanggan pada negara bagian tersebut. Ukuran lingkaran = Jumlah Pesanan; Warna = Total GMV (BRL).",
                 )
                 st.plotly_chart(fig_map, config=PLOTLY_CONFIG)
 
